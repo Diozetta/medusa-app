@@ -14,6 +14,7 @@
     "backend:seed": "turbo seed --filter=@dtc/backend",
     "backend:dev": "turbo dev --filter=@dtc/backend",
     "backend:start": "cd apps/backend && pnpm run predeploy && pnpm run start",
+    "backend:prod": "cd apps/backend/.medusa/server && pnpm install --prod --ignore-workspace --no-frozen-lockfile && pnpm run predeploy && pnpm run start",
     "storefront:dev": "turbo dev --filter=@dtc/storefront"
   },
   "pnpm": {
