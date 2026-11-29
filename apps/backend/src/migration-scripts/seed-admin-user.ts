@@ -24,8 +24,16 @@ export default async function seedAdminUser({
     filters: { email },
   })
 
-  if (existingUsers.length > 0) {
-    return
+  let user = existingUsers[0]
+
+  if (!user) {
+    const { result: createdUsers } = await createUsersWorkflow(container).run({
+      input: {
+        users: [{ email }],
+      },
+    })
+    user = createdUsers[0]
+    logger.info(`Created admin user ${email} (${user.id})`)
   }
 
   const { data: providerIdentities } = await query.graph({
@@ -52,20 +60,22 @@ export default async function seedAdminUser({
     authIdentityId = authIdentity.id
   }
 
-  const { result: createdUsers } = await createUsersWorkflow(container).run({
-    input: {
-      users: [{ email }],
-    },
+  const { data: authIdentities } = await query.graph({
+    entity: "auth_identity",
+    fields: ["id", "app_metadata"],
+    filters: { id: authIdentityId },
   })
 
-  const createdUser = createdUsers[0]
+  const currentUserId = authIdentities[0]?.app_metadata?.user_id
 
-  await authModuleService.updateAuthIdentities({
-    id: authIdentityId,
-    app_metadata: {
-      user_id: createdUser.id,
-    },
-  })
-
-  logger.info(`Created and linked admin user ${email} (${createdUser.id})`)
+  if (currentUserId !== user.id) {
+    await authModuleService.updateAuthIdentities({
+      id: authIdentityId,
+      app_metadata: {
+        ...(authIdentities[0]?.app_metadata ?? {}),
+        user_id: user.id,
+      },
+    })
+    logger.info(`Linked auth identity ${authIdentityId} to user ${user.id}`)
+  }
 }
